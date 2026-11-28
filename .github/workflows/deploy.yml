@@ -1,33 +1,135 @@
-name: Deploy Application
+name: Deploy GCC Admin Backend (DEV)
+
+# Deploys the GCC admin backend (Django) to the DEV DigitalOcean droplet.
+# Runs on every push to the digitalocean-deploy branch, or manually from Actions.
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - dev
 
+concurrency:
+  group: deploy-digitalocean-gcc-admin-backend-dev
+  cancel-in-progress: false
+
+env:
+  APP_DIR: /var/www/apps/gcc-admin-backend-dev
+  SERVICE: gcc-admin-backend-dev
+  KEEP_RELEASES: 5
+
 jobs:
-
   deploy:
-
     runs-on: ubuntu-latest
 
     steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
 
-      ######################################################
-      # Trigger Deployment
-      ######################################################
+      - name: Package Code
+        run: |
+          set -e
+          RELEASE="$(date +%Y%m%d_%H%M%S)"
+          ARCHIVE="release_${RELEASE}.tar.gz"
 
-      - name: Trigger Deployment
+          tar -czf "$RUNNER_TEMP/$ARCHIVE" \
+            --exclude=./.git \
+            --exclude=./.github \
+            --exclude=./docs \
+            --exclude=./env \
+            --exclude=./venv \
+            --exclude=./.venv \
+            --exclude=./.env \
+            --exclude=./secrets \
+            --exclude=./media \
+            --exclude=./staticfiles \
+            --exclude=./Dockerfile \
+            --exclude=./docker-compose.yml \
+            --exclude='__pycache__' \
+            --exclude='*.pyc' \
+            .
+
+          mv "$RUNNER_TEMP/$ARCHIVE" .
+
+          echo "RELEASE=$RELEASE" >> "$GITHUB_ENV"
+          echo "ARCHIVE=$ARCHIVE" >> "$GITHUB_ENV"
+          ls -lh "$ARCHIVE"
+
+      - name: Copy Package
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.DROPLET4_SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          password: ${{ secrets.DROPLET4_SSH_PASSWORD }}
+          source: ${{ env.ARCHIVE }}
+          target: ${{ env.APP_DIR }}/uploads
+
+      - name: Activate DEV Release
         uses: appleboy/ssh-action@v1.2.2
         with:
-          host: ${{ secrets.SERVER_HOST }}
-          username: ${{ secrets.SERVER_USER }}
-          key: ${{ secrets.SERVER_SSH_KEY }}
+          host: ${{ secrets.DROPLET4_SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          password: ${{ secrets.DROPLET4_SSH_PASSWORD }}
+          envs: APP_DIR,SERVICE,RELEASE,ARCHIVE,KEEP_RELEASES
+          command_timeout: 30m
           script: |
             set -e
 
-            echo "=============================================="
-            echo "Deploying gcc-backend-dev"
-            echo "=============================================="
+            TARGET="$APP_DIR/releases/$RELEASE"
+            VENV="$APP_DIR/venv"
 
-            sudo /opt/deploy-platform/scripts/deploy.sh "gcc-backend-dev"
+            test -f "$APP_DIR/shared/.env" || {
+              echo "ERROR: $APP_DIR/shared/.env is missing"
+              exit 1
+            }
+
+            echo "Unpacking DEV release $RELEASE"
+
+            mkdir -p "$TARGET"
+            tar -xzf "$APP_DIR/uploads/$ARCHIVE" -C "$TARGET"
+            rm -f "$APP_DIR/uploads/$ARCHIVE"
+
+            ln -sfn "$APP_DIR/shared/.env" "$TARGET/.env"
+
+            cd "$TARGET"
+
+            echo "Installing Python packages"
+            "$VENV/bin/pip" install --quiet --upgrade pip wheel
+            "$VENV/bin/pip" install --quiet -r requirements.txt
+
+            echo "Checking Django project"
+            "$VENV/bin/python" manage.py check
+
+            echo "Running database migrations"
+            "$VENV/bin/python" manage.py migrate --noinput
+
+            echo "Switching to new DEV release"
+            ln -sfn "$TARGET" "$APP_DIR/current.tmp"
+            mv -Tf "$APP_DIR/current.tmp" "$APP_DIR/current"
+
+            echo "Restarting DEV service"
+            sudo -n /usr/bin/systemctl restart "$SERVICE"
+
+            echo "Checking Gunicorn health"
+            CODE=000
+
+            for i in $(seq 1 30); do
+              CODE=$(curl -s -o /dev/null -w "%{http_code}" \
+                --unix-socket "/run/$SERVICE/gunicorn.sock" \
+                -H "Host: localhost" \
+                http://localhost/admin/login/ || true)
+
+              [ "$CODE" = "200" ] && break
+              sleep 2
+            done
+
+            [ "$CODE" = "200" ] || {
+              echo "ERROR: Django is not answering (last status $CODE)"
+              exit 1
+            }
+
+            cd "$APP_DIR/releases"
+            ls -1t | tail -n +$((KEEP_RELEASES + 1)) | xargs -r rm -rf
+
+            echo "DEV deployment successful"
+            echo "Live: $(readlink -f "$APP_DIR/current")"

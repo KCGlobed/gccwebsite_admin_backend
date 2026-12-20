@@ -25,6 +25,7 @@ urlpatterns = [
 
 
     path('mail-test/', Mail_test.as_view(), name="mail-test"),
+    path('send-nfet-email/', SendNfetEmailView.as_view(), name="send-nfet-email"),
 
     # path('zoom-test/', CreateZoommMeetingAPIView.as_view(), name="zoom-test"),
 

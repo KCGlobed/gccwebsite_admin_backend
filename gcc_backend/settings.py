@@ -104,6 +104,16 @@ DATABASES = {
     }
 }
 
+# Local development: USE_SQLITE=True (in .env or the shell) runs on a local SQLite file instead of Postgres.
+# Off by default, so servers that do not set it keep Postgres.
+if os.getenv("USE_SQLITE", "").lower() in ("1", "true", "yes"):
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": os.getenv("SQLITE_PATH") or BASE_DIR / "local.sqlite3",
+        }
+    }
+
 
 # Password validation
 # https://docs.djangoproject.com/en/5.2/ref/settings/#auth-password-validators

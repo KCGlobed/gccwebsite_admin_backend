@@ -1,0 +1,83 @@
+<!doctype html>
+<html>
+
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+</head>
+
+<body
+  style="margin:0; padding:0; background-color:#f6f6f6; font-family:Arial, sans-serif; font-size:14px; line-height:1.5; color:#222222;">
+  <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="background-color:#f6f6f6;">
+    <tr>
+      <td align="center" style="padding:20px 10px;">
+        <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%"
+          style="max-width:600px; background-color:#ffffff; border-radius:4px;">
+          <tr>
+            <td style="padding:28px 28px 20px 28px;">
+
+              <p style="margin:0 0 14px 0;">Dear {{ name }},</p>
+
+              <p style="margin:0 0 14px 0;">Greetings from GCC School!</p>
+
+              <p style="margin:0 0 18px 0;">You are requested to appear for the National Finance Entrance Test (NFET)
+                using the login details provided below.</p>
+
+              <p style="margin:0 0 8px 0; font-weight:bold;">Examination Login Details</p>
+              <p style="margin:0 0 4px 0;">Login Link: <a href="https://cocubes.in/gccschool-nfet"
+                  style="color:#1a56db;">https://cocubes.in/gccschool-nfet</a></p>
+              <p style="margin:0 0 4px 0;">Name: {{ login_name|default:"Enter your name" }}</p>
+              <p style="margin:0 0 10px 0;">Application ID: {{ application_id|default:"Enter your Application ID" }}</p>
+              <p style="margin:0 0 18px 0;"><strong>Important:</strong> Kindly copy and paste your Name and Application
+                ID exactly as mentioned in your application details to avoid any login issues.</p>
+
+              <p style="margin:0 0 8px 0; font-weight:bold;">Examination Details:</p>
+              <ul style="margin:0 0 18px 0; padding-left:20px;">
+                <li>Total Questions: 60</li>
+                <li>Total Duration: 90 Minutes</li>
+              </ul>
+
+              <p style="margin:0 0 8px 0; font-weight:bold;">Mandatory Technical Requirements:</p>
+              <ul style="margin:0 0 18px 0; padding-left:20px;">
+                <li style="margin-bottom:4px;">You must use a laptop or desktop to attempt the examination. Mobile
+                  phones are not permitted for taking the test.</li>
+                <li style="margin-bottom:4px;">Please ensure that your browser permissions are enabled for both the
+                  Microphone and Camera before starting the examination.</li>
+                <li>Ensure that your laptop is fully charged and that you have a stable internet connection.</li>
+              </ul>
+
+              <p style="margin:0 0 8px 0; font-weight:bold;">Important Examination Instructions:</p>
+              <ul style="margin:0 0 18px 0; padding-left:20px;">
+                <li style="margin-bottom:4px;">Please switch off your mobile phone and place it on your desk.</li>
+                <li style="margin-bottom:4px;">Any candidate found copying or engaging in unfair practices will be asked
+                  to leave the examination.</li>
+                <li style="margin-bottom:4px;">If you encounter any pop-up messages or virus alerts on your system,
+                  immediately inform the invigilator.</li>
+                <li style="margin-bottom:4px;">If you lose internet connectivity during the examination, do not panic.
+                  Continue attempting the assessment. You will not lose your remaining time, and your answers will be
+                  automatically submitted once internet connectivity is restored.</li>
+                <li style="margin-bottom:4px;">If your system shuts down abruptly, do not panic. Your responses will be
+                  saved automatically. Do not log in again. Contact the invigilator first, and the necessary steps will
+                  be taken to resume your examination.</li>
+                <li>Do not close the examination window until you have completed and submitted the test.</li>
+              </ul>
+
+              <p style="margin:0 0 14px 0;">Please read all instructions carefully and ensure that your system is ready
+                before starting the examination.</p>
+
+              <p style="margin:0 0 18px 0;">All the best for your examination!</p>
+
+              <p style="margin:0;">Regards,</p>
+              <p style="margin:0 0 18px 0;">Team GCC School</p>
+
+              <!-- <p style="margin:0; color:#777777; font-size:12px;">GCC School</p> -->
+
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+
+</html>

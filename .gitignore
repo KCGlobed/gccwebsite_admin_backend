@@ -18,6 +18,7 @@ ENV/
 # Database
 # ======================
 db.sqlite3
+local.sqlite3
 
 # ======================
 # Django Media & Static

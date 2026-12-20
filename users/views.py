@@ -452,3 +452,90 @@ class ServerTestAPIView(APIView):
 
 
 
+
+
+
+from django.template import loader
+from django.utils.html import strip_tags
+from django.core.mail import get_connection, EmailMultiAlternatives
+from .models import User
+
+NFET_EMAIL_SUBJECT ="National Finance Entrance Test (NFET) – Login Credentials & Examination Instructions"
+
+
+class SendNfetEmailView(APIView):
+    """
+    Sends the NFET login details and exam instructions email, one personal email per student.
+    POST one student:  {"email": "...", "name": "...", "application_id": "..."}
+    POST bulk:         [{...}, {...}]  or  {"students": [{...}, {...}]}
+    name falls back to the user's name if the email is a user, else "Candidate".
+    Returns the sent and failed lists; one failure does not stop the rest.
+    """
+
+    def post(self, request):
+        data = request.data
+        if isinstance(data, dict) and "students" in data:
+            data = data.get("students") or []
+        students = data if isinstance(data, list) else [data]
+        total = len(students)
+        print(f"[NFET] request received: {total} record(s)", flush=True)
+
+        sent, failed = [], []
+        connection = get_connection(fail_silently=False)
+        try:
+            connection.open()
+            for index, student in enumerate(students, start=1):
+                if not isinstance(student, dict):
+                    print(f"[NFET] {index}/{total} FAILED  invalid record: {student!r}", flush=True)
+                    failed.append({"record": student, "error": "invalid record"})
+                    continue
+                email = str(student.get("email") or "").strip()
+                name = str(student.get("name") or "").strip()
+                application_id = str(student.get("application_id") or "").strip()
+                if not name:
+                    user = User.objects.filter(email__iexact=email).first() if email else None
+                    if user:
+                        name = " ".join(part for part in [user.first_name, user.last_name] if part).strip()
+                # login_name is the real name for the "Name:" login line (left as the placeholder text when unknown);
+                # name is for the greeting and falls back to "Candidate".
+                login_name = name
+                name = name or "Candidate"
+                row = {"email": email, "name": name, "application_id": application_id}
+                print(f"[NFET] {index}/{total} read    email={email!r} name={login_name!r} application_id={application_id!r}", flush=True)
+                if not email:
+                    print(f"[NFET] {index}/{total} FAILED  email missing", flush=True)
+                    failed.append({**row, "error": "email missing"})
+                    continue
+
+                html_message = loader.render_to_string(
+                    "nfet_exam_email.html",
+                    {"name": name, "login_name": login_name, "application_id": application_id},
+                )
+                text_message = "\n".join(line.strip() for line in strip_tags(html_message).splitlines() if line.strip())
+                message = EmailMultiAlternatives(
+                    subject=NFET_EMAIL_SUBJECT,
+                    body=text_message,
+                    from_email=settings.DEFAULT_FROM_EMAIL,
+                    to=[email],
+                    connection=connection,
+                )
+                message.attach_alternative(html_message, "text/html")
+                try:
+                    message.send()
+                    sent.append(row)
+                    print(f"[NFET] {index}/{total} SENT    {email}", flush=True)
+                except Exception as e:
+                    print(f"[NFET] {index}/{total} FAILED  {email}  error: {e}", flush=True)
+                    failed.append({**row, "error": str(e)})
+        except Exception as e:
+            print(f"[NFET] connection error: {e}  (sent {len(sent)} of {total} before it)", flush=True)
+            return error_response(message="Email could not be sent: " + str(e), data=[], status_code=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        finally:
+            connection.close()
+
+        print(f"[NFET] done: total={total} sent={len(sent)} failed={len(failed)}", flush=True)
+        return success_response(
+            message="Emails processed",
+            data=[{"total": len(students), "sent_count": len(sent), "failed_count": len(failed), "sent": sent, "failed": failed}],
+            status_code=status.HTTP_200_OK,
+        )

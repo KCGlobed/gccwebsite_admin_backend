@@ -73,6 +73,7 @@ class User(AbstractBaseUser, PermissionsMixin):
     EAWebsite = 15
     CPAWebsite = 16
     EARudrapur = 17
+    Consultant = 18
 
 
     ROLE_CHOICES = (
@@ -92,7 +93,8 @@ class User(AbstractBaseUser, PermissionsMixin):
         (AffliateSeven,'AffliateSeven'),
         (EAWebsite,'EAWebsite'),
         (CPAWebsite,'CPAWebsite'),
-        (EARudrapur,'EARudrapur')
+        (EARudrapur,'EARudrapur'),
+        (Consultant,'Consultant')
     )
 
     SOCIAL_LOGIN_CHOICES = (

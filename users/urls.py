@@ -11,6 +11,7 @@ urlpatterns = [
     path('token/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
     path('view-admin-detail/<int:id>', GetAdminDetailView.as_view(), name="get-admin-detail"),
 
+    path('create_consultant/', CreateConsultantView.as_view(), name='create_consultant'),
 
     path('create_student/', CreateStudentView.as_view(), name='create_student'),
     path('update_student/', UpdateStudentView.as_view(), name='update_student'),
@@ -44,8 +45,6 @@ urlpatterns = [
     path('lead_dashboard/', DashboardLeadAnalytics.as_view()),
     path('profile_dashboard/', DashboardProfileAnalytics.as_view()),
     path('lead_profile_dashboard/', DashboardLeadProfileAnalytics.as_view()),
-
-
 
 
     path("server-test/",ServerTestAPIView.as_view(),name="server-test")

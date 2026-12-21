@@ -35,7 +35,7 @@ class WebsiteUserLoginSerializer(serializers.ModelSerializer):
         fields = ['email', 'password',"role"]
 
     def validate(self, data):
-        user = User.objects.filter(email =data.get('email').lower(), role=User.Student).first()
+        user = User.objects.filter(email =data.get('email').lower(), role__in=[User.Student,User.Consultant]).first()
         if user is None:
             raise serializers.ValidationError("User Not found with this email!")
         
@@ -58,11 +58,11 @@ class WebsiteUserLoginSerializer(serializers.ModelSerializer):
                 user.save()
                 raise serializers.ValidationError("Invalid Password!")
             
-        if str(user.get_role_display()).lower() != str(data.get('role')).lower():
-            ManageLoginForm.objects.create(user=user,status="Invalid Account Role",cred=data.get('password'))
-            user.failed_login_attempts+=1
-            user.save()
-            raise serializers.ValidationError("Invalid Account")
+        # if str(user.get_role_display()).lower() != str(data.get('role')).lower():
+        #     ManageLoginForm.objects.create(user=user,status="Invalid Account Role",cred=data.get('password'))
+        #     user.failed_login_attempts+=1
+        #     user.save()
+        #     raise serializers.ValidationError("Invalid Account")
         
         return data
 
@@ -101,6 +101,7 @@ class UserLoginSerializer(serializers.ModelSerializer):
                 user.failed_login_attempts+=1
                 user.save()
                 raise serializers.ValidationError("Invalid Password!")
+
         if str(user.get_role_display()).lower() != str(data.get('role')).lower():
             ManageLoginForm.objects.create(user=user,status="Invalid Account Role",cred=data.get('password'))
             user.failed_login_attempts+=1
@@ -358,6 +359,83 @@ class CreateStudentSerializer(serializers.ModelSerializer):
             args=(user, generate_application_id, password),
             daemon=True,
         ).start()
+        return user
+
+class CreateConsultantSerializer(serializers.ModelSerializer):
+    full_name = serializers.CharField(max_length = 255, required=True)
+    email = serializers.EmailField(max_length = 255, required=True)
+    city = serializers.CharField(max_length = 255, required=False, allow_blank=True)
+    state = serializers.CharField(max_length = 255, required=False, allow_blank=True)
+    country = serializers.CharField(max_length = 255, required=False, allow_blank=True)
+    phone1 = serializers.CharField(max_length = 255, required=False, allow_blank=True)
+    class Meta:
+        model = User
+        fields = ['email','full_name',"city","state","country","phone1"]
+        
+
+    def validate(self, data):
+        print("validate... data",data)
+        user_count = User.objects.filter(email = data.get('email').lower()).count()
+        if user_count > 0:
+            raise serializers.ValidationError('Email address is already registered with Us')
+        print("success")
+        return data
+
+
+    def create(self, validate_data):
+        print("creating student")
+        password = generate_random_password_new(8)
+        print("password...",password)
+        info = { "first_name": validate_data.get('full_name'), "last_name":"", 'email': validate_data.get('email').lower(), 'password': password}
+        user = User.objects.create_user(**info)
+        self.generated_password = password
+        # assign_role(user, "Student")
+        
+        
+        user.role = User.Consultant
+        user.email_verified = 1
+        user.is_active = True
+        user.country = validate_data.get('country')
+        user.state = validate_data.get('state')
+        user.city = validate_data.get('city')
+        user.phone1 = validate_data.get('phone1')
+        # user.application_id = generate_application_id
+        user.save()
+        num = user.id
+
+        ManageStudentExtraDetail.objects.create(
+                user=user,
+                cred=password
+                )
+
+        
+
+        subject = 'Welcome to GCC School. Here are your login details.'
+
+        message = f''
+        email_from = settings.DEFAULT_FROM_EMAIL
+        recipient_list = [user.email, ]
+        html_message = loader.render_to_string(
+            'user_login_detail_email.html',
+            {
+                'name': user.first_name,
+                'candidate_id': "Abc12345",
+                'slot_booking': '',
+                'website_url': settings.WEBSITE_BASE_URL,
+                'login_url': settings.WEBSITE_BASE_URL+"/login",
+                "email": user.email,
+                "password": password,               
+
+            }
+        )
+
+        send_mail( subject, message, email_from, recipient_list,html_message=html_message )
+        
+        # threading.Thread(
+        #     target=send_welcome_email,
+        #     args=(user, generate_application_id, password),
+        #     daemon=True,
+        # ).start()
         return user
 
 

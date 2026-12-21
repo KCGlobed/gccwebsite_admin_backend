@@ -187,6 +187,20 @@ class CreateStudentView(APIView):
     
 
 
+class CreateConsultantView(APIView):
+    def post(self, request, format=None):
+        serializer = CreateConsultantSerializer(data = request.data)
+        if serializer.is_valid(raise_exception = True):
+            user  = serializer.save()
+            generated_password = serializer.generated_password
+            return success_response(message="User Created Successfully", data={"email":user.email,"password":generated_password}, status_code=status.HTTP_200_OK)
+        return error_response(message="failed", data = serializer.errors, status_code=status.HTTP_400_BAD_REQUEST)
+    
+
+
+
+
+
 class UpdateStudentView(APIView):
     def post(self, request, format=None):
         serializer = UpdateStudentSerializer(data = request.data)

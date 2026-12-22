@@ -188,7 +188,19 @@ class CreateStudentView(APIView):
 
 
 class CreateConsultantView(APIView):
+    """
+    The CRM's Channel Partners › Send login credentials. No login: the CRM sends the X-API-Key header, which must
+    match CONSULTANT_API_KEY in .env (the CRM keeps the same value as GCC_CONSULTANT_API_KEY).
+    """
+    authentication_classes = []
+    permission_classes = []
+
     def post(self, request, format=None):
+        import hmac
+        import os
+        key = os.getenv('CONSULTANT_API_KEY', '')
+        if not key or not hmac.compare_digest(request.headers.get('X-API-Key', ''), key):
+            return error_response(message="Invalid API key", data={}, status_code=status.HTTP_401_UNAUTHORIZED)
         serializer = CreateConsultantSerializer(data = request.data)
         if serializer.is_valid(raise_exception = True):
             user  = serializer.save()

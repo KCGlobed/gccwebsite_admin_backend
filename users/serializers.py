@@ -368,9 +368,10 @@ class CreateConsultantSerializer(serializers.ModelSerializer):
     state = serializers.CharField(max_length = 255, required=False, allow_blank=True)
     country = serializers.CharField(max_length = 255, required=False, allow_blank=True)
     phone1 = serializers.CharField(max_length = 255, required=False, allow_blank=True)
+    application_id = serializers.CharField(max_length = 255, required=True)
     class Meta:
         model = User
-        fields = ['email','full_name',"city","state","country","phone1"]
+        fields = ['email','full_name',"city","state","country","phone1","application_id"]
         
 
     def validate(self, data):
@@ -399,7 +400,7 @@ class CreateConsultantSerializer(serializers.ModelSerializer):
         user.state = validate_data.get('state')
         user.city = validate_data.get('city')
         user.phone1 = validate_data.get('phone1')
-        # user.application_id = generate_application_id
+        user.application_id = validate_data.get('application_id')
         user.save()
         num = user.id
 
@@ -410,32 +411,32 @@ class CreateConsultantSerializer(serializers.ModelSerializer):
 
         
 
-        subject = 'Welcome to GCC School. Here are your login details.'
+        # subject = 'Welcome to GCC School. Here are your login details.'
 
-        message = f''
-        email_from = settings.DEFAULT_FROM_EMAIL
-        recipient_list = [user.email, ]
-        html_message = loader.render_to_string(
-            'user_login_detail_email.html',
-            {
-                'name': user.first_name,
-                'candidate_id': "Abc12345",
-                'slot_booking': '',
-                'website_url': settings.WEBSITE_BASE_URL,
-                'login_url': settings.WEBSITE_BASE_URL+"/login",
-                "email": user.email,
-                "password": password,               
+        # message = f''
+        # email_from = settings.DEFAULT_FROM_EMAIL
+        # recipient_list = [user.email, ]
+        # html_message = loader.render_to_string(
+        #     'user_login_detail_email.html',
+        #     {
+        #         'name': user.first_name,
+        #         'candidate_id': user.application_id,
+        #         'slot_booking': '',
+        #         'website_url': settings.WEBSITE_BASE_URL,
+        #         'login_url': settings.WEBSITE_BASE_URL+"/login",
+        #         "email": user.email,
+        #         "password": password,               
 
-            }
-        )
+        #     }
+        # )
 
-        send_mail( subject, message, email_from, recipient_list,html_message=html_message )
+        # send_mail( subject, message, email_from, recipient_list,html_message=html_message )
         
-        # threading.Thread(
-        #     target=send_welcome_email,
-        #     args=(user, generate_application_id, password),
-        #     daemon=True,
-        # ).start()
+        threading.Thread(
+            target=send_welcome_email,
+            args=(user, user.application_id, password),
+            daemon=True,
+        ).start()
         return user
 
 

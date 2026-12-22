@@ -374,20 +374,43 @@ class CreateConsultantSerializer(serializers.ModelSerializer):
         fields = ['email','full_name',"city","state","country","phone1","application_id"]
         
 
+    # def validate(self, data):
+    #     print("validate... data",data)
+    #     user_count = User.objects.filter(email = data.get('email').lower()).count()
+    #     if user_count > 0:
+    #         raise serializers.ValidationError('Email address is already registered with Us')
+    #     print("success")
+    #     return data
+
     def validate(self, data):
-        print("validate... data",data)
-        user_count = User.objects.filter(email = data.get('email').lower()).count()
-        if user_count > 0:
+        # An existing Consultant gets a new password (see create); any other role keeps the old refusal
+        email = data.get('email').lower()
+        if User.objects.filter(email=email).exclude(role=User.Consultant).exists():
             raise serializers.ValidationError('Email address is already registered with Us')
-        print("success")
         return data
 
-
     def create(self, validate_data):
-        print("creating student")
         password = generate_random_password_new(8)
-        print("password...",password)
-        info = { "first_name": validate_data.get('full_name'), "last_name":"", 'email': validate_data.get('email').lower(), 'password': password}
+        email = validate_data.get('email').lower()
+
+        # Consultant already exists (CRM Resend Credentials): new password, saved and emailed again
+        user = User.objects.filter(email=email, role=User.Consultant).first()
+        if user:
+            user.set_password(password)
+            user.save()
+            if not ManageStudentExtraDetail.objects.filter(user=user).update(cred=password):
+                ManageStudentExtraDetail.objects.create(user=user, cred=password)
+            self.generated_password = password
+            self.resent = True
+            threading.Thread(
+                target=send_welcome_email,
+                args=(user, user.application_id, password),
+                daemon=True,
+            ).start()
+            return user
+
+        self.resent = False
+        info = { "first_name": validate_data.get('full_name'), "last_name":"", 'email': email, 'password': password}
         user = User.objects.create_user(**info)
         self.generated_password = password
         # assign_role(user, "Student")

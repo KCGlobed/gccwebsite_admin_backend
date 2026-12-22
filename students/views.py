@@ -3181,3 +3181,57 @@ class StudentGetProfileView(APIView):
         return Response({'message': 'success', 'status': 200, 'data': {'email': user.email, **data}})
 
 
+
+
+class ConsultantProfileView(APIView):
+    """
+    The signed-in consultant's Partner Profile, kept in the CRM (students/partner_profile.py).
+    GET: the profile + documents. POST (multipart or JSON): the filled fields and files; returns the saved profile.
+    Only users with role Consultant; the email is the signed-in user's, never taken from the request.
+    """
+    permission_classes = [IsAuthenticated]
+
+    def _link(self, request):
+        from django.urls import reverse
+        return lambda doc_id: request.build_absolute_uri(reverse('consultant-profile-document', args=[doc_id]))
+
+    def _run(self, request, action, message):
+        from users.models import User
+        from . import partner_profile
+        if request.user.role != User.Consultant:
+            return error_response('Only consultants have a partner profile', status_code=status.HTTP_403_FORBIDDEN)
+        try:
+            data = action(partner_profile)
+        except partner_profile.CrmError as err:
+            return error_response(err.message, {'errors': err.errors} if err.errors else None, err.status)
+        return success_response(message, data)
+
+    def get(self, request):
+        link = self._link(request)
+        return self._run(request, lambda pp: pp.detail(request.user, link), 'success')
+
+    def post(self, request):
+        link = self._link(request)
+        return self._run(request, lambda pp: pp.save(request.user, request.data, request.FILES, link),
+                         'Partner profile saved')
+
+
+class ConsultantProfileDocumentView(APIView):
+    """One file of the signed-in consultant's Partner Profile, fetched from the CRM (only their own files)."""
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, document_id):
+        from django.http import HttpResponse
+        from users.models import User
+        from . import partner_profile
+        if request.user.role != User.Consultant:
+            return error_response('Only consultants have a partner profile', status_code=status.HTTP_403_FORBIDDEN)
+        try:
+            content, content_type, name = partner_profile.document(request.user, document_id)
+        except partner_profile.CrmError as err:
+            return error_response(err.message, status_code=err.status)
+        inline = content_type == 'application/pdf' or content_type.startswith('image/')
+        response = HttpResponse(content, content_type=content_type)
+        safe = name.replace('"', '')
+        response['Content-Disposition'] = f'{"inline" if inline else "attachment"}; filename="{safe}"'
+        return response

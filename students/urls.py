@@ -93,5 +93,9 @@ urlpatterns = [
 
     path("get_student_document/",StudentGetProfileView.as_view(),name="get_student_document"),
 
+    ## consultant partner profile (kept in the CRM)
+    path("consultant/profile/", ConsultantProfileView.as_view(), name="consultant-profile"),
+    path("consultant/profile/documents/<str:document_id>/", ConsultantProfileDocumentView.as_view(), name="consultant-profile-document"),
+
 ## testing
 ]
